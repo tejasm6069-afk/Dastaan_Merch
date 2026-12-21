@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dastaan Merch Studio — Interactive 3D</title>
+<meta name="claude:search" content="An interactive 3D showcase of the Dastaan merch: a black and red T-shirt and zip hoodie you can drag to spin, zoom into, and inspect through numbered hotspots. It has a guided tour, a reflective-piping night mode and a live woven name tag. Dark, minimal studio look. Also known as a 3D product viewer or merch configurator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07070b;--red:#d6212e;--red2:#ff4757;--ink:#f4f4f7;--mut:#9b9ba8;--line:rgba(255,255,255,.09);--panel:rgba(16,16,22,.66);--r:16px}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:400 14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--red2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#bg{position:fixed;inset:0;background:radial-gradient(70% 60% at 50% 55%,#1b1018 0%,#0b0a10 55%,#07070b 100%);transition:background .8s}
+#bg::after{content:"";position:absolute;inset:0;background:radial-gradient(50% 40% at 50% 62%,rgba(214,33,46,.20),transparent 70%);opacity:var(--glow,.55);transition:opacity .8s}
+body.night #bg{background:radial-gradient(70% 60% at 50% 55%,#150b10 0%,#050508 60%,#030305 100%)}
+body.night{--glow:1}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+</style>
+<div id="bg"></div>
+<canvas id="gl" aria-label="Interactive 3D merch viewer. Drag to rotate."></canvas>
+<div id="hotspots" aria-hidden="false"></div>
+
+<style>
+.top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;padding:16px 24px;z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:34px;height:30px;fill:#fff}
+.brand b{display:block;font-weight:800;letter-spacing:.18em;font-size:14px}
+.brand span{display:block;color:var(--mut);font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+.seg{position:absolute;left:50%;transform:translateX(-50%);display:flex;padding:4px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px)}
+.seg button{padding:9px 20px;border-radius:999px;font-weight:600;color:var(--mut);transition:.25s}
+.seg button[aria-pressed=true]{background:var(--ink);color:#0a0a0e}
+.seg button:not([aria-pressed=true]):hover{color:var(--ink)}
+.cta{display:flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;background:var(--red);font-weight:600;box-shadow:0 8px 28px -8px rgba(214,33,46,.8);transition:.25s}
+.cta:hover{background:var(--red2);transform:translateY(-1px)}
+.cta svg{width:12px;height:12px;fill:#fff}
+@media(max-width:820px){.brand span{display:none}.seg{top:64px}.top{padding:12px 14px}.seg button{padding:8px 16px}}
+</style>
+<header class="top">
+  <div class="brand"><svg id="brandMark" viewBox="0 0 190 153" aria-hidden="true"><path id="brandPath"/></svg><div><b>DASTAAN</b><span>Merch Studio · 3D</span></div></div>
+  <div class="seg" role="group" aria-label="Choose garment">
+    <button id="bTee" aria-pressed="true">T-Shirt</button>
+    <button id="bHood" aria-pressed="false">Zip Hoodie</button>
+  </div>
+  <button class="cta" id="tourBtn"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z"/></svg><span>Guided tour</span></button>
+</header>
+
+<style>
+.card{position:fixed;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.info{left:24px;top:92px;width:318px;padding:20px}
+.eyebrow{font-size:11px;letter-spacing:.2em;color:var(--red2);font-weight:600;text-transform:uppercase}
+.info h1{font-size:24px;line-height:1.15;margin:8px 0 8px;font-weight:800;letter-spacing:-.01em}
+.info p.d{color:var(--mut)}
+.feats{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:4px}
+.feats button{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:10px;border-radius:12px;border:1px solid transparent;transition:.2s}
+.feats button:hover{background:rgba(255,255,255,.05)}
+.feats button.on{background:rgba(214,33,46,.14);border-color:rgba(214,33,46,.5)}
+.feats i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:#fff;color:#0a0a0e}
+.feats .on i{background:var(--red);color:#fff}
+.feats strong{display:block;font-weight:600;line-height:1.25}
+.feats small{display:none;color:var(--mut);font-size:12.5px;line-height:1.4;margin-top:2px}
+.feats .on small{display:block}
+.tagc{right:24px;top:92px;width:252px;padding:16px}
+.tagc label{display:block;font-weight:600;margin-bottom:2px}
+.tagc p{color:var(--mut);font-size:12.5px;margin-bottom:10px}
+.tagc input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.35);letter-spacing:.12em;font-weight:700;text-transform:uppercase}
+.tagc input:focus{outline:none;border-color:var(--red)}
+@media(max-width:1100px){.info{width:280px}.tagc{width:220px}}
+@media(max-width:820px){
+ .info{left:12px;right:12px;top:auto;bottom:92px;width:auto;padding:12px 14px}
+ .info h1{font-size:17px;margin:4px 0}.info p.d{display:none}.eyebrow{display:none}
+ .feats{display:flex;overflow-x:auto;margin-top:6px;gap:6px;scroll-snap-type:x mandatory}
+ .feats li{flex:none;scroll-snap-align:start}.feats button{padding:6px 10px;border:1px solid var(--line);border-radius:999px;align-items:center}
+ .feats small{display:none!important}.feats i{width:20px;height:20px;font-size:11px}.feats strong{font-size:12.5px;white-space:nowrap}
+ .tagc{right:12px;left:12px;top:112px;width:auto;display:flex;gap:10px;align-items:center;padding:8px 12px}
+ .tagc p{display:none}.tagc label{white-space:nowrap;margin:0;font-size:12px}.tagc input{padding:7px 10px}
+}
+</style>
+<aside class="card info" id="info"></aside>
+<aside class="card tagc" id="tagCard">
+  <label for="nameIn">Personalise the tag</label>
+  <p>Type a name — the woven label on the back updates live.</p>
+  <input id="nameIn" maxlength="10" value="NAME" autocomplete="off" spellcheck="false" aria-label="Name for the woven tag">
+</aside>
+
+<style>
+.dock{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);max-width:calc(100vw - 20px)}
+.dock button{padding:9px 14px;border-radius:999px;color:var(--mut);font-weight:600;white-space:nowrap;transition:.2s}
+.dock button:hover{color:var(--ink);background:rgba(255,255,255,.07)}
+.dock .vw.on{color:#0a0a0e;background:var(--ink)}
+.dock .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.dock .tg{display:flex;align-items:center;gap:8px}
+.dock .tg::before{content:"";width:28px;height:16px;border-radius:9px;background:#3a3a46;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:.25s;background-image:radial-gradient(circle at 8px 8px,#fff 6px,transparent 6.5px);background-repeat:no-repeat;background-position:0 0}
+.dock .tg[aria-pressed=true]{color:var(--ink)}
+.dock .tg[aria-pressed=true]::before{background-color:var(--red);background-position:12px 0}
+.hint{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:3;color:#6f6f7c;font-size:11px;letter-spacing:.06em;white-space:nowrap;pointer-events:none}
+@media(max-width:820px){.dock{bottom:14px;gap:2px}.dock button{padding:8px 10px;font-size:12.5px}.dock .sep{margin:0 2px}.hint{display:none}.dock .hide-s{display:none}}
+</style>
+<nav class="dock" aria-label="Viewer controls">
+  <button class="vw" data-v="front">Front</button>
+  <button class="vw" data-v="angle">¾ View</button>
+  <button class="vw hide-s" data-v="side">Side</button>
+  <button class="vw" data-v="back">Back</button>
+  <span class="sep"></span>
+  <button class="tg" id="tgNight" aria-pressed="false" title="Simulates camera flash on the reflective piping">Reflective mode</button>
+  <button class="tg hide-s" id="tgSpin" aria-pressed="true">Auto-spin</button>
+</nav>
+<div class="hint">Drag to rotate · Scroll or pinch to zoom · Tap a numbered dot to inspect · Double-click to reset</div>
+
+<style>
+.cap{position:fixed;left:50%;bottom:86px;transform:translate(-50%,16px);width:min(560px,calc(100vw - 24px));z-index:6;padding:16px 18px;opacity:0;pointer-events:none;transition:.4s}
+.cap.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.cap .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cap h2{font-size:17px;font-weight:800;margin:4px 0}
+.cap p{color:var(--mut)}
+.cap .ctl{display:flex;gap:6px}
+.cap .ctl button{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center}
+.cap .ctl button:hover{background:rgba(255,255,255,.16)}
+.cap .bar{height:3px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:12px;overflow:hidden}
+.cap .bar i{display:block;height:100%;width:0;background:var(--red)}
+@media(max-width:820px){.cap{bottom:150px}}
+.hs{position:fixed;left:0;top:0;z-index:3;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:#fff;color:#0a0a0e;font-weight:800;font-size:12px;display:grid;place-items:center;box-shadow:0 0 0 4px rgba(255,255,255,.18),0 6px 18px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s,background .2s,color .2s;will-change:transform}
+.hs.vis{opacity:1;pointer-events:auto}
+.hs::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);animation:pl 2s infinite}
+@keyframes pl{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.hs:hover,.hs.on{background:var(--red);color:#fff}
+.hs span{position:absolute;left:36px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:5px 10px;border-radius:8px;background:rgba(10,10,14,.85);border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:12px;opacity:0;transition:.2s;pointer-events:none}
+.hs:hover span,.hs.on span{opacity:1}
+#loader{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--bg);transition:opacity .6s,visibility .6s}
+#loader.done{opacity:0;visibility:hidden}
+#loader div{text-align:center;color:var(--mut);letter-spacing:.2em;font-size:11px;text-transform:uppercase}
+#loader svg{width:70px;fill:#fff;display:block;margin:0 auto 18px;animation:bt 1.4s ease-in-out infinite}
+@keyframes bt{50%{opacity:.35;transform:scale(.94)}}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:30;padding:8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:12px;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+<div class="card cap" id="cap" role="status" aria-live="polite">
+  <div class="row"><div class="eyebrow" id="capStep"></div>
+    <div class="ctl"><button id="capPrev" aria-label="Previous">‹</button><button id="capPause" aria-label="Pause">❚❚</button><button id="capNext" aria-label="Next">›</button><button id="capStop" aria-label="End tour">✕</button></div></div>
+  <h2 id="capTitle"></h2><p id="capText"></p><div class="bar"><i id="capBar"></i></div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="loader"><div><svg viewBox="0 0 190 153"><path id="loadPath"/></svg>Stitching your merch…</div></div>
+
+<noscript><p style="position:fixed;inset:40% 10% auto;text-align:center">This 3D viewer needs JavaScript and WebGL.</p></noscript>
+<script src="three.min.js"></script>
+<script src="assets.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
